@@ -1,0 +1,22 @@
+#pragma once
+
+#include "scoped_cpu.hpp"
+
+#include <utility>
+
+namespace franka_lab {
+
+inline constexpr int kControlCpu = @CPU@;
+
+// libfranka runs synchronous control callbacks on the calling thread.
+// Bind once, before starting control, never inside the 1 kHz callback.
+template <class Robot, class... Args>
+void control(Robot& robot, Args&&... args) {
+  ScopedCpu affinity{kControlCpu};
+  robot.control(std::forward<Args>(args)...);
+  if (auto error = affinity.restore()) {
+    throw std::system_error(error, "Control ended, failed to restore CPU affinity");
+  }
+}
+
+}  // namespace franka_lab
